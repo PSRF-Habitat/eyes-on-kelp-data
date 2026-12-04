@@ -52,4 +52,54 @@ read_ctd <- function(path){
 } # END read_ctd
 
 
+#' Extract mean conductivity, sea pressure, and temperature measurements near logger depths
+#'
+#' @param ctd_profile The CTD depth profile dataframe
+#' @param target_depth_m The desired depth (meters) at which to extract measurements
+#' @param buffer_m Range around extraction depth to average salinity 
+#'
+#' @returns Dataframe 
+#'
+#' @examples
+extract_at_depth <- function(ctd_profile, target_depth_m, buffer_m = 0.25){
+  
+  # Find measurements within desired depth window
+  near <- ctd_profile |>
+    filter(abs(depth_meter - target_depth_m) <= buffer_m)
+  
+  # Handle situations where no measurements are within desired depth window by grabbing closest option
+  if (nrow(near) == 0){
+    near <- ctd_profile |>
+      slice(which.min(abs(depth_meter - target_depth_m)))
+  }
+  
+  # Calculate mean conductivity, pressure, and temperature within desired depth window
+  tibble(
+    conductivity_uscm = mean(
+      near$conductivity_micro_siemens_per_centimeter,
+      na.rm = TRUE
+    ),
+    pressure_dbar = mean(
+      near$pressure_decibar,
+      na.rm = TRUE
+    ),
+    temp_c = mean(
+      near$temperature_celsius,
+      na.rm = TRUE
+    )
+  )
+  
+} # END extract_at_depth
+
+
+
+
+
+
+
+
+
+
+
+
 
