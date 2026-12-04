@@ -3,3 +3,88 @@ title: "convert"
 format: html
 ---
 
+# Overview
+
+Use this script to add derived values to the assembled logger data from script 01:
+
+-   Salinity, from conductivity and CTD casts
+-   Salinity-corrected dissolved oxygen (DO)
+-   Water pressure, from absolute pressure
+-   Calibrated PAR, from raw integrating light
+
+Every conversion adds new columns next to the raw ones so each converted value can be tracked, if needed.
+
+Run this script after `01_assemble.qmd` and before `03_clean.qmd`.
+
+# Requirements
+
+## Files this script reads
+
+-   Assembled data from script 01, in `data/`: `logger_data_temp.rds`, `_ph.rds`, `_do.rds`, `_wl.rds`, `_par.rds`, `_con.rds`
+-   `data/metadata_accumulated.rds`
+-   CTD cast files, one folder per site: `data/cast/<site>/`
+
+
+# Setup
+ 
+```{r}
+# Load libraries
+library(tidyverse)
+library(lubridate)
+library(here)
+library(gsw)   # salinity calculations
+library(janitor)
+library(patchwork)
+ 
+# Source functions
+source(here("functions", "conversions.R"))
+
+# Read data
+metadata <- read_rds(here("data", "metadata_accumulated.rds"))
+ 
+sensors <- list(
+  temp = read_rds(here("data", "logger_data_temp.rds")),
+  ph   = read_rds(here("data", "logger_data_ph.rds")),
+  do   = read_rds(here("data", "logger_data_do.rds")),
+  wl   = read_rds(here("data", "logger_data_wl.rds")),
+  par  = read_rds(here("data", "logger_data_par.rds")),
+  con  = read_rds(here("data", "logger_data_con.rds"))
+)
+```
+
+# Salinity 
+
+## Step 1. Site Settings
+
+This table outlines site-specific details for converting conductivity to salinity. If a site is added or a logger source changes, edit its row here The columns are:
+
+| Column | Meaning |
+|------------------------------------|------------------------------------|
+| `site` | Site name exactly as it appears in the data |
+| `cast_dir` | Folder name inside `data/cast/` |
+| `surface_temp_source` | `tidbit`, `ph`, `wl`, `con`, or `tidbit_con_patch` (tidbit with gaps filled from the conductivity logger). These sources are decided based on data availability and quality. Can be updated. |
+| `bottom_temp_source` | `ph`, `wl`, or `con` |
+| `bottom_depth_m` | Estimated buoy install depth from https://docs.google.com/spreadsheets/d/1WSjERjztAi4MLBVnykylFDBgqq_qeLCd/edit?gid=92563405#gid=92563405. `NA` uses max cast depth minus 1 m. |
+
+Sites with no CTD casts are left out of the table (Cherry Point, Lincoln Park, North Beach, Point Caution) and are reported as skipped.
+
+```{r}
+# Settings for each site with CTD casts
+sites_cfg <- tribble(
+  ~site,               ~cast_dir,           ~surface_temp_source, ~bottom_temp_source, ~bottom_depth_m,
+  "Centennial Park",   "centennial_park",   "tidbit",             "wl",                5.7,
+  "Edmonds",           "edmonds",           "tidbit_con_patch",   "ph",                5,     # no casts after Mar 2025
+  "Foulweather Bluff", "foulweather",       "tidbit",             "ph",                6,     # one deployment with a cast
+  "Freshwater Bay",    "freshwater",        "tidbit",             "wl",                7,
+  "Jefferson Head",    "jefferson_head",    "ph",                 "ph",                5,
+  "Magnolia",          "magnolia",          "tidbit",             "con",               3.66,
+  "Northwest Narrows", "northwest_narrows", "ph",                 "ph",                7,
+  "Point Vashon",      "point_vashon",      "tidbit_con_patch",   "con",               5,
+  "Squaxin Island",    "squaxin_island",    "ph",                 "ph",                7,
+  "Wing Point",        "wing_point",        "tidbit",             "ph",                NA     # NA = max cast depth - 1 m
+)
+```
+
+
+
+
